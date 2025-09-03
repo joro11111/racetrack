@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Front Desk</title>
+  <style>
+    body { font-family: sans-serif; }
+    .hidden { display: none; }
+    .session { border: 1px solid #ccc; padding: 10px; margin-top: 10px; }
+    input[type="text"] { margin-right: 5px; }
+  </style>
+</head>
+<body>
+  <div id="auth">
+    <h1>Front Desk Login</h1>
+    <input type="password" id="accessKey" placeholder="Enter Receptionist Key">
+    <button id="enterBtn">Enter</button>
+    <div id="status" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="mainUI" class="hidden">
+    <h1>🏁 Front Desk Interface</h1>
+    <button id="addSessionBtn">➕ Add Session</button>
+    <div id="sessionsContainer"></div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/front-desk.js"></script>
+</body>
+</html>

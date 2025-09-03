@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Race Control</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    .hidden { display: none; }
+    button { margin: 5px; padding: 10px; font-size: 16px; }
+    #controls button { min-width: 120px; }
+    #timer { font-size: 2em; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div id="auth">
+    <h1>Race Control Login</h1>
+    <input type="password" id="accessKey" placeholder="Enter Safety Key">
+    <button id="enterBtn">Enter</button>
+    <div id="status" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="mainUI" class="hidden">
+    <h1>🎮 Race Control Panel</h1>
+    <button id="startRaceBtn">Start Race</button>
+    
+    <div id="controls" class="hidden">
+      <h2>Race Mode</h2>
+      <button data-mode="safe">🟢 Safe</button>
+      <button data-mode="hazard">🟡 Hazard</button>
+      <button data-mode="danger">🔴 Danger</button>
+      <button data-mode="finish">🏁 Finish</button>
+      <br><br>
+      <button id="endSessionBtn">End Session</button>
+    </div>
+
+    <div id="timer" class="hidden">Timer: --</div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/race-control.js"></script>
+</body>
+</html>
