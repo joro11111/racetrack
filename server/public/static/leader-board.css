@@ -1,0 +1,51 @@
+body { 
+    font-family: sans-serif; 
+    padding: 20px; 
+    background: #111; 
+    color: #fff; 
+    text-align: center; 
+}
+
+h1 { 
+    font-size: 2em; 
+}
+
+#timer { 
+    font-size: 1.5em; 
+    margin-bottom: 10px; 
+}
+
+#flag { 
+    font-size: 1.2em; 
+    margin-bottom: 20px; 
+    font-weight: bold; 
+}
+
+table { 
+    width: 100%; 
+    max-width: 600px; 
+    margin: auto; 
+    border-collapse: collapse; 
+}
+
+th, td { 
+    padding: 10px; 
+    font-size: 1.2em; 
+    border-bottom: 1px solid #555; 
+}
+
+.green { 
+    color: lime; 
+}
+
+.yellow { 
+    color: yellow; 
+}
+
+.red { 
+    color: red; 
+}
+
+.white { 
+    color: white; 
+}
