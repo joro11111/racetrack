@@ -19,10 +19,3 @@ html, body {
     right: 10px; 
     font-size: 1em; 
 }
-
-/* Hide fullscreen button when in iframe (preview mode) */
-@media screen and (max-width: 800px), screen and (max-height: 600px) {
-    #fullscreen-btn {
-        display: none; /* Hide fullscreen button in small previews */
-    }
-}

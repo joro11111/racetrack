@@ -2,11 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Info Screen Home</title>
+  <title>Beachside Racetrack</title>
   <link rel="stylesheet" href="/static/home-page.css">
 </head>
 <body>
-  <div class="previews">
+  <header class="racing-header">
+    <div class="header-brand">
+      <span class="brand-text">BEACHSIDE</span>
+      <span class="brand-text-black">RACETRACK</span>
+    </div>
+    <div class="header-center">
+      <button class="header-btn login-btn">Login</button>
+      <button class="header-btn return-btn"><span class="return-symbol">⏎</span></button>
+    </div>
+    <div class="header-checkered">
+      <div class="checkered-pattern"></div>
+    </div>
+  </header>
+  <div class="main-content">
+    <div class="previews">
     <a href="/front-desk" class="preview-card">
       <iframe src="/front-desk"></iframe>
       <h2>Front Desk</h2>
@@ -37,6 +51,7 @@
       <h2>Race Flags</h2>
       <p>Track signals and safety info</p>
     </a>
+    </div>
   </div>
 </body>
 </html>
