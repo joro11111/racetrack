@@ -49,7 +49,7 @@ socket.on('lap-update', ({ car, lap, fastestLapTime }) => {
 
 socket.on('timer-update', (timeRemaining) => {
   const minutes = Math.floor(timeRemaining / 60);
-  const seconds = String(timeRemaining % 60).padStart(5, '0');
+  const seconds = String(timeRemaining % 60).padStart(2, '0');
   if (timerEl) {
     timerEl.textContent = `Time Remaining: ${minutes}:${seconds}`;
   }
