@@ -1,0 +1,52 @@
+/* --- Shared fullscreen button & utility polish --- */
+.fs-btn,
+#fullscreen-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-weight: 800;
+  cursor: pointer;
+  background: rgba(0,0,0,.7);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(0,0,0,.25);
+  backdrop-filter: blur(6px);
+}
+.fs-btn:hover,
+#fullscreen-btn:hover { filter: brightness(1.05); }
+.fs-btn.active,
+#fullscreen-btn.active { background: rgba(220,20,60,.9); }
+
+/* Nice card + panel primitives (optional to use on each page) */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.card {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.12);
+  border: 1px solid rgba(0,0,0,.06);
+  padding: 16px;
+}
+.card.dark { background: #0f1115; color: #e8eaee; border-color: rgba(255,255,255,.06); }
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(135deg, #dc143c, #b91c1c);
+  color: #fff;
+  box-shadow: 0 8px 16px rgba(0,0,0,.2);
+}
+.btn.ghost { background: #eef1f4; color: #222; }
+.pill {
+  display:inline-flex; align-items:center; gap:8px;
+  border-radius:999px; padding:6px 10px; font-size:12px;
+  border:1px solid rgba(0,0,0,.1); background:#f6f7f9;
+}

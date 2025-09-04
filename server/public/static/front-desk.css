@@ -1,17 +1,157 @@
-body { 
-    font-family: sans-serif; 
+/* ===== Base ===== */
+:root{
+  --bg: #f6f7fb;
+  --ink: #1a1d21;
+  --muted: #6b7280;
+  --card: #ffffff;
+  --border: rgba(0,0,0,.06);
+  --shadow: 0 12px 30px rgba(0,0,0,.12);
+  --brandA: #dc143c;
+  --brandB: #b91c1c;
 }
 
-.hidden { 
-    display: none; 
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
 }
 
-.session { 
-    border: 1px solid #ccc; 
-    padding: 10px; 
-    margin-top: 10px; 
+/* ===== Utility ===== */
+.hidden { display:none; }
+.muted { color: var(--muted); }
+
+/* ===== Card & layout ===== */
+.page { padding: 18px; max-width: 1200px; margin: 0 auto; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
 }
 
-input[type="text"] { 
-    margin-right: 5px; 
+/* ===== Header ===== */
+.page-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: linear-gradient(180deg, #fbfbfd, #f2f4f7);
+}
+
+.title { display: flex; align-items: center; gap: 14px; }
+.title h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: .2px;
+  font-weight: 800;
+}
+.flag {
+  width: 28px; height: 28px; border-radius: 6px;
+  background: url('/static/checkboard.jpg') center/cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.06);
+}
+
+/* ===== Buttons ===== */
+.btn {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .05s ease, filter .15s ease;
+  box-shadow: 0 8px 18px rgba(0,0,0,.12);
+  color: #fff;
+  background: linear-gradient(135deg, var(--brandA), var(--brandB));
+}
+.btn:hover { filter: brightness(1.05); }
+.btn:active { transform: translateY(1px) scale(.99); }
+.btn.ghost {
+  background: #eef1f4; color: var(--ink);
+  box-shadow: 0 6px 14px rgba(0,0,0,.08);
+}
+.btn.add { display: inline-flex; align-items: center; gap: 8px; }
+.btn.add .plus {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #ede9fe; color: #6d28d9; font-weight: 900; line-height: 1;
+}
+
+/* ===== Content grid ===== */
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+}
+
+/* ===== Session card ===== */
+.session {
+  padding: 14px;
+}
+.session-head {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 10px;
+}
+.session-head h3 {
+  margin: 0; font-size: 18px; letter-spacing: .2px;
+}
+.session-head .btn { margin-left: auto; }
+
+.drivers .row {
+  display: flex; gap: 10px; align-items: center;
+  margin: 10px 0 12px;
+}
+.drivers input[type="text"]{
+  flex: 1 1 240px; min-width: 170px;
+  border: 1px solid rgba(0,0,0,.15);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+}
+.drivers input[type="text"]:focus{
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 4px rgba(147,197,253,.25);
+}
+
+.list { margin-top: 4px; }
+.driver-row{
+  display:flex; align-items:center; gap:10px;
+  padding: 8px 0;
+  border-top: 1px dashed rgba(0,0,0,.1);
+}
+.driver-row:first-child{ border-top:0; }
+.driver-row .name{ font-weight: 800; }
+.pill{
+  margin-left: auto;
+  background:#eef1f4; color:#111827;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-variant-numeric: tabular-nums;
+}
+
+/* ===== Fullscreen button (consistent across app) ===== */
+#fullscreen-btn.fs-btn{
+  position: fixed;
+  top: 14px; right: 14px;
+  z-index: 1000;
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-weight: 800;
+  background: rgba(0,0,0,.7);
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(0,0,0,.25);
+  backdrop-filter: blur(6px);
+}
+#fullscreen-btn.fs-btn:hover{ filter: brightness(1.05); }
+#fullscreen-btn.fs-btn.active{ background: rgba(220,20,60,.9); }
+
+/* ===== Responsive tweaks ===== */
+@media (max-width: 540px){
+  .title h1 { font-size: 24px; }
+  .page { padding: 12px; }
 }

@@ -1,25 +1,37 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Front Desk</title>
   <link rel="stylesheet" href="/static/front-desk.css">
 </head>
 <body>
-  <div id="auth">
-    <h1>Front Desk Login</h1>
-    <input type="password" id="accessKey" placeholder="Enter Receptionist Key">
-    <button id="enterBtn">Enter</button>
-    <div id="status" style="margin-top:10px;"></div>
+
+  <div id="mainUI" class="page hidden">
+    <!-- Themed header -->
+    <header class="page-header card">
+      <div class="title">
+        <span class="flag"></span>
+        <h1>Front Desk Interface</h1>
+      </div>
+      <div class="actions">
+        <button id="addSessionBtn" class="btn add">
+          <span class="plus">+</span> Add Session
+        </button>
+      </div>
+    </header>
+
+    <!-- Sessions grid -->
+    <section class="content">
+      <div id="sessionsContainer" class="grid"></div>
+    </section>
   </div>
 
-  <div id="mainUI" class="hidden">
-    <h1>🏁 Front Desk Interface</h1>
-    <button id="addSessionBtn">➕ Add Session</button>
-    <div id="sessionsContainer"></div>
-  </div>
+  <!-- Fullscreen -->
+  <button id="fullscreen-btn" class="fs-btn" aria-label="Toggle fullscreen" aria-pressed="false">⛶</button>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/fullscreen.js"></script>
   <script src="/js/front-desk.js"></script>
 </body>
 </html>

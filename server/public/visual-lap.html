@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visual Lap Simulator</title>
+  <link rel="stylesheet" href="/static/visual.css">
+</head>
+<body>
+  <div class="layout">
+    <!-- === LEFT: VISUAL STAGE === -->
+    <div class="stage" id="stage">
+      <!-- SVG Track -->
+      <svg id="track-svg" viewBox="0 0 1200 700" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <!-- Smooth “oval-ish” path -->
+          <path id="trackPath"
+            d="M 200,350
+               C 200,180 360,120 600,120
+               C 900,120 1000,200 1000,350
+               C 1000,540 880,580 600,580
+               C 360,580 200,520 200,350 Z" />
+        </defs>
+
+        <!-- Borders & asphalt -->
+        <use href="#trackPath" class="track-border"/>
+        <use href="#trackPath" class="track-asphalt"/>
+
+        <!-- Curbs (slightly inset) -->
+        <path id="curbPath"
+              d="M 210,350
+                 C 210,190 360,130 600,130
+                 C 890,130 990,200 990,350
+                 C 990,530 880,570 600,570
+                 C 360,570 210,510 210,350 Z"
+              class="curb"/>
+
+        <!-- Cars go here -->
+        <g id="carsLayer"></g>
+
+        <!-- Start/Lap line (checkered) + label INSIDE same SVG -->
+        <g id="lapLineGroup">
+          <line id="lapLine"
+                stroke="#ffffff" stroke-width="5"
+                stroke-dasharray="12 8" opacity=".95"/>
+          <line id="lapLineShadow"
+                stroke="#000000" stroke-width="5"
+                stroke-dasharray="12 8" stroke-dashoffset="10" opacity=".95"/>
+          <text id="lapLabel" fill="#fff" font-size="22" font-weight="bold"
+                text-anchor="start" alignment-baseline="middle"
+                style="paint-order: stroke; stroke:#000; stroke-width:3px;">
+            LAP LINE
+          </text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- === RIGHT: CONTROL / HUD === -->
+    <aside class="hud">
+      <h1>Visual Lap • Controls</h1>
+
+      <div class="row">
+        <div class="pill">
+          <span>Race Timer:</span>
+          <strong class="timer" id="raceTimer">--:--</strong>
+        </div>
+        <div class="pill mode" id="modePill">Mode: —</div>
+      </div>
+
+      <!-- Global time + all-cars boost (press & hold) -->
+      <button class="boost-all" id="boostAllBtn" title="Press & hold to 10× time & all cars">
+        ⏩ Time Boost (hold)
+      </button>
+
+      <div id="carsPanel" class="grid"></div>
+
+      <!-- Legend -->
+      <div class="card">
+        <div class="legend" id="legend"></div>
+        <div class="meta" id="meta">Waiting for race…</div>
+      </div>
+
+      <!-- Leaderboard -->
+      <div class="card">
+        <h2 style="margin:0 0 10px 0;font-size:16px;">Leaderboard</h2>
+        <table class="lb" id="lbTable" style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:6px 4px;">Car</th>
+              <th style="text-align:right;padding:6px 4px;">Best Lap</th>
+              <th style="text-align:right;padding:6px 4px;">Distance</th>
+            </tr>
+          </thead>
+          <tbody id="lbBody">
+            <tr><td colspan="3" style="padding:8px 4px;opacity:.7;">Waiting for race…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/visual/app.js"></script>
+</body>
+</html>

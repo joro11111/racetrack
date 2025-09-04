@@ -1,14 +1,15 @@
+// server/sockets.js
 require('dotenv').config();
 
-// ✅ In-memory storage for race sessions
+const DEV = process.env.DEV === '1';
+
+// ===== In-memory storage =====
 const raceSessions = [];
 let sessionCounter = 1;
 
 function assignNextCar(existingCars) {
-  for (let i = 1; i <= 8; i++) {
-    if (!existingCars.includes(i)) return i;
-  }
-  return null; // All 8 cars taken
+  for (let i = 1; i <= 8; i++) if (!existingCars.includes(i)) return i;
+  return null;
 }
 
 let currentRaceIndex = 0;
@@ -16,144 +17,85 @@ let raceMode = null;
 let raceTimer = null;
 let raceTimeRemaining = 0;
 let raceInProgress = false;
-let carLapData = {}; // carNumber -> { lapCount, fastestLapTime, lastTimestamp }
+let carLapData = {}; // car -> { lapCount, fastestLapTime, lastTimestamp }
 
+// (Optional) simple auth state — keep if you use keys; harmless if not
+const authState = new Map();
+const MAX_FAILS = 3;
 
-module.exports = function(io) {
-  io.on('connection', socket => {
-    console.log('🔌 New client connected');
+module.exports = function (io) {
+  io.on('connection', (socket) => {
+    // Send a snapshot so late-joining displays have context (optional)
+    pushStateTo(socket);
 
-    socket.on('session-ended', () => {
-    alert("✅ Race session ended. Prepare next race.");
-    document.getElementById('controls').classList.add('hidden');
-    document.getElementById('timer').classList.add('hidden');
-    });
+    socket.on('get-state', () => pushStateTo(socket));
 
-    // End Session
-    socket.on('end-session', () => {
-    if (raceMode !== 'finish' || raceInProgress) return;
-
-    // ⛔ Stop timer if it's somehow still running
-    if (raceTimer) {
-        clearInterval(raceTimer);
-        raceTimer = null;
-    }
-
-    currentRaceIndex++;
-    raceMode = 'danger';
-    raceInProgress = false;
-    io.emit('race-mode-changed', raceMode);
-    io.emit('session-ended');
-
-    console.log(`✅ Session ended. Ready for next race session.`);
-    });
-
-
-    //Start race
-    socket.on('start-race', () => {
-    if (raceInProgress || !raceSessions[currentRaceIndex]) return;
-
-    raceInProgress = true;
-    raceTimeRemaining = process.env.DEV ? 60 : 600; // 1 min in dev, 10 in prod
-    raceMode = 'safe';
-
-    io.emit('race-mode-changed', raceMode);
-    io.emit('race-started', {
-        session: raceSessions[currentRaceIndex],
-        timeRemaining: raceTimeRemaining
-    });
-
-    // ✅ Initialize lap tracking
-    carLapData = {};
-    const cars = raceSessions[currentRaceIndex]?.drivers || [];
-    const now = Date.now();
-    cars.forEach(driver => {
-        carLapData[driver.car] = {
-        lapCount: 0,
-        fastestLapTime: null,
-        lastTimestamp: now
-        };
-    });
-
-    // ✅ Start countdown timer
-    raceTimer = setInterval(() => {
-    if (raceMode === 'finish') {
-        clearInterval(raceTimer);
-        raceTimer = null;
-        return;
-    }
-
-    raceTimeRemaining--;
-    io.emit('timer-update', raceTimeRemaining);
-
-    if (raceTimeRemaining <= 0) {
-        clearInterval(raceTimer);
-        raceTimer = null;
-        raceMode = 'finish';
-        raceInProgress = false;
-        io.emit('race-mode-changed', raceMode);
-        io.emit('race-ended');
-    }
-    }, 1000);
-    });
-
-    // Finish race
-    socket.on('finish-race', () => {
-    if (!raceInProgress) return;
-
-    raceMode = 'finish';
-    raceInProgress = false;
-    io.emit('race-mode-changed', raceMode);
-    io.emit('race-finished');
-
-    // Stop timer
-    if (raceTimer) {
-        clearInterval(raceTimer);
-        raceTimer = null;
-    }
-    });
-
-
-    socket.on('race-finished', () => {
-    // Clear client-side timer or display
-    });
-
-
-    // 🔐 Authentication
-    socket.on('authenticate', ({ role, key }) => {
-      const valid =
-        (role === 'receptionist' && key === process.env.RECEPTIONIST_KEY) ||
-        (role === 'safety' && key === process.env.SAFETY_KEY) ||
-        (role === 'observer' && key === process.env.OBSERVER_KEY);
-
-      if (valid) {
-        socket.join(role);
-        socket.emit('authenticated');
-        console.log(`✅ Authenticated as ${role}`);
-      } else {
-        setTimeout(() => {
-          socket.emit('auth-failed');
-          console.log(`❌ Failed auth attempt for ${role}`);
-        }, 500);
-      }
-    });
-
-    // 💡 Get all race sessions
-    socket.on('get-sessions', () => {
-      socket.emit('sessions-data', raceSessions);
-    });
-
-    // ➕ Add a new session
-    socket.on('add-session', () => {
-      const newSession = {
-        id: `session-${sessionCounter++}`,
-        drivers: []
+    // ========= AUTH (optional) =========
+    socket.on('authenticate', ({ role, key, clientId }) => {
+      const ROLE_KEYS = {
+        receptionist: process.env.RECEPTIONIST_KEY,
+        safety:       process.env.SAFETY_KEY,
+        observer:     process.env.OBSERVER_KEY,
+        admin:        process.env.ADMIN_KEY,
       };
+
+      if (!clientId) {
+        return setTimeout(() => socket.emit('auth-failed', { remaining: MAX_FAILS }), 500);
+      }
+
+      const state = authState.get(clientId) || { failed: 0, locked: false };
+      if (state.locked) return setTimeout(() => socket.emit('auth-locked'), 500);
+
+      const ok = ROLE_KEYS[role] && key === ROLE_KEYS[role];
+      if (ok) {
+        socket.join(role);
+        authState.set(clientId, { failed: 0, locked: false });
+        socket.emit('authenticated', { role });
+        return;
+      }
+
+      const failed = (state.failed || 0) + 1;
+      const locked = failed >= MAX_FAILS;
+      authState.set(clientId, { failed, locked, lastRole: role });
+
+      setTimeout(() => {
+        if (locked) socket.emit('auth-locked');
+        else socket.emit('auth-failed', { remaining: MAX_FAILS - failed });
+      }, 500);
+    });
+
+    socket.on('auth-check', (clientId) => {
+      const state = authState.get(clientId) || { failed: 0, locked: false };
+      const remaining = Math.max(0, MAX_FAILS - (state.failed || 0));
+      socket.emit('auth-status', { locked: !!state.locked, remaining });
+    });
+
+    socket.on('admin-get-locked', () => {
+      if (!socket.rooms.has('admin')) return;
+      const list = [];
+      for (const [id, st] of authState.entries()) {
+        if (st.locked) list.push({ clientId: id, failed: st.failed, lastRole: st.lastRole || null });
+      }
+      socket.emit('auth-locked-list', list);
+    });
+
+    socket.on('admin-unlock', (clientId) => {
+      if (!socket.rooms.has('admin')) return;
+      const st = authState.get(clientId);
+      if (st) authState.set(clientId, { failed: 0, locked: false });
+      socket.emit('admin-unlocked', { clientId });
+      io.emit('auth-unlocked', { clientId });
+    });
+
+    // ========= SESSIONS (matches client emit: 'get-sessions') =========
+    socket.on('get-sessions', () => socket.emit('sessions-data', raceSessions));
+
+    socket.on('add-session', () => {
+      const newSession = { id: `session-${sessionCounter++}`, drivers: [] };
       raceSessions.push(newSession);
       io.emit('sessions-data', raceSessions);
     });
 
-    // ➖ Remove a session
     socket.on('remove-session', (sessionId) => {
       const index = raceSessions.findIndex(s => s.id === sessionId);
       if (index !== -1) {
@@ -162,61 +104,122 @@ module.exports = function(io) {
       }
     });
 
-    // ➕ Add a driver to a session
     socket.on('add-driver', ({ sessionId, driverName }) => {
       const session = raceSessions.find(s => s.id === sessionId);
       if (!session || session.drivers.some(d => d.name === driverName)) return;
 
       const existingCars = session.drivers.map(d => d.car);
       const assignedCar = assignNextCar(existingCars);
-      if (assignedCar === null) return;
+      if (assignedCar == null) return;
 
       session.drivers.push({ name: driverName, car: assignedCar });
       io.emit('sessions-data', raceSessions);
     });
 
-    // ➖ Remove a driver from a session
     socket.on('remove-driver', ({ sessionId, driverName }) => {
       const session = raceSessions.find(s => s.id === sessionId);
       if (!session) return;
-
       session.drivers = session.drivers.filter(d => d.name !== driverName);
       io.emit('sessions-data', raceSessions);
     });
 
-    // Handle lap-ping from lap-line-tracker
+    // ========= RACE CONTROL (matches client listeners) =========
+    socket.on('start-race', () => {
+      const active = raceSessions[currentRaceIndex];
+      if (raceInProgress || !active) return;
+
+      raceInProgress = true;
+      raceTimeRemaining = DEV ? 60 : 600; // 1 min dev, 10 min prod
+      raceMode = 'safe';
+
+      // init lap store
+      carLapData = {};
+      const now = Date.now();
+      (active.drivers || []).forEach(({ car }) => {
+        carLapData[car] = { lapCount: 0, fastestLapTime: null, lastTimestamp: now };
+      });
+
+      io.emit('race-mode-changed', raceMode);
+      io.emit('race-started', { session: active, timeRemaining: raceTimeRemaining });
+
+      raceTimer = setInterval(() => {
+        if (raceMode === 'finish') { clearInterval(raceTimer); raceTimer = null; return; }
+        raceTimeRemaining--;
+        io.emit('timer-update', raceTimeRemaining);
+
+        if (raceTimeRemaining <= 0) {
+          clearInterval(raceTimer); raceTimer = null;
+          raceMode = 'finish'; raceInProgress = false;
+          io.emit('race-mode-changed', raceMode);
+          io.emit('race-ended');
+        }
+      }, 1000);
+    });
+
+    socket.on('finish-race', () => {
+      if (!raceInProgress) return;
+      raceMode = 'finish';
+      raceInProgress = false;
+      io.emit('race-mode-changed', raceMode);
+      io.emit('race-finished');
+      if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
+    });
+
+    socket.on('end-session', () => {
+      if (raceMode !== 'finish' || raceInProgress) return;
+      if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
+      currentRaceIndex++;
+      raceMode = 'danger'; // your original transition
+      raceInProgress = false;
+      io.emit('race-mode-changed', raceMode);
+      io.emit('session-ended');
+    });
+
+    socket.on('change-mode', (mode) => {
+      const allowed = ['safe', 'hazard', 'danger', 'finish'];
+      if (!allowed.includes(mode)) return;
+      raceMode = mode;
+      io.emit('race-mode-changed', mode);
+    });
+
+    // ========= GLOBAL BOOST (this is what your client expects) =========
+    socket.on('time-boost-start', () => {
+      io.emit('time-boost', true);  // client listens and applies BOOST_MULTIPLIER
+    });
+    socket.on('time-boost-stop', () => {
+      io.emit('time-boost', false);
+    });
+
+    // ========= LAPS (client emits lap-ping; optional echo) =========
     socket.on('lap-ping', (carNumber) => {
       if (!raceInProgress || !carLapData[carNumber]) return;
       const now = Date.now();
-      const carData = carLapData[carNumber];
+      const car = carLapData[carNumber];
 
-      // Calculate lap time
-      const lapTime = now - carData.lastTimestamp;
-      carData.lastTimestamp = now;
-      carData.lapCount += 1;
+      const lapMs = now - car.lastTimestamp;
+      car.lastTimestamp = now;
+      car.lapCount += 1;
 
-      // Update fastest lap
-      if (!carData.fastestLapTime || lapTime < carData.fastestLapTime) {
-        carData.fastestLapTime = lapTime;
+      if (!car.fastestLapTime || lapMs < car.fastestLapTime) {
+        car.fastestLapTime = lapMs;
       }
 
-      // Emit lap update to all clients
+      // Broadcast so any other dashboards can update if they want
       io.emit('lap-update', {
         car: carNumber,
-        lap: carData.lapCount,
-        fastestLapTime: carData.fastestLapTime
+        lap: car.lapCount,
+        fastestLapTime: car.fastestLapTime,
       });
     });
-
-    // Toggle for ready lights
-        socket.on('change-mode', (mode) => {
-    const allowedModes = ['safe', 'hazard', 'danger', 'finish'];
-    if (allowedModes.includes(mode)) {
-        io.emit('race-mode-changed', mode);
-        console.log(`🚦 Race mode changed to: ${mode}`);
-    }
-    });
-
-
   });
+
+  function pushStateTo(socket) {
+    socket.emit('state', {
+      raceInProgress,
+      raceMode,
+      timeRemaining: raceTimeRemaining,
+      carLapData,
+      currentSession: raceSessions[currentRaceIndex] || null,
+    });
+  }
 };

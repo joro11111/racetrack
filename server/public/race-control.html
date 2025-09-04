@@ -1,36 +1,63 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Race Control</title>
   <link rel="stylesheet" href="/static/race-control.css">
 </head>
 <body>
-  <div id="auth">
-    <h1>Race Control Login</h1>
-    <input type="password" id="accessKey" placeholder="Enter Safety Key">
-    <button id="enterBtn">Enter</button>
-    <div id="status" style="margin-top:10px;"></div>
+
+  <!-- Fullscreen -->
+  <button id="fullscreen-btn" class="fs-btn" aria-label="Toggle fullscreen" aria-pressed="false">⛶</button>
+
+  <div id="mainUI" class="page hidden">
+    <!-- Header -->
+    <header class="page-header card">
+      <div class="title">
+        <span class="flag"></span>
+        <h1>Race Control</h1>
+      </div>
+      <div class="status">
+        <span id="modePill" class="pill neutral">Standby</span>
+        <span id="timer" class="timer">00:00</span>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="content">
+      <div class="panel grid card">
+        <button id="startRaceBtn" class="btn primary xl">Start Race</button>
+
+        <div class="mode-group">
+          <div class="group-title">Mode</div>
+          <div class="mode-buttons">
+            <button class="btn mode safe"   data-mode="safe">Safe</button>
+            <button class="btn mode hazard" data-mode="hazard">Hazard</button>
+            <button class="btn mode danger" data-mode="danger">Danger</button>
+            <button class="btn mode finish" data-mode="finish">Finish</button>
+          </div>
+        </div>
+
+        <div class="session-actions">
+          <button id="endSessionBtn" class="btn ghost danger">End Session</button>
+        </div>
+
+        <div class="help card subtle">
+          <div class="help-title">How it works</div>
+          <ul>
+            <li>Tap <strong>Start Race</strong> to arm timing.</li>
+            <li>Use the <strong>Mode</strong> buttons as needed.</li>
+            <li>Tap <strong>Finish</strong> to end timing, then <strong>End Session</strong>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <div id="mainUI" class="hidden">
-    <h1>🎮 Race Control Panel</h1>
-    <button id="startRaceBtn">Start Race</button>
-    
-    <div id="controls" class="hidden">
-      <h2>Race Mode</h2>
-      <button data-mode="safe">🟢 Safe</button>
-      <button data-mode="hazard">🟡 Hazard</button>
-      <button data-mode="danger">🔴 Danger</button>
-      <button data-mode="finish">🏁 Finish</button>
-      <br><br>
-      <button id="endSessionBtn">End Session</button>
-    </div>
-
-    <div id="timer" class="hidden">Timer: --</div>
-  </div>
+  <div id="toasts" class="toasts"></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/fullscreen.js"></script>
   <script src="/js/race-control.js"></script>
 </body>
 </html>

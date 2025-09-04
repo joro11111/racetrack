@@ -1,0 +1,42 @@
+/* Shake animation for wrong key */
+@keyframes shake {
+  0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+  20% { transform: translate(-50%, -50%) translateX(-8px); }
+  40% { transform: translate(-50%, -50%) translateX(8px); }
+  60% { transform: translate(-50%, -50%) translateX(-6px); }
+  80% { transform: translate(-50%, -50%) translateX(6px); }
+}
+.modal-card.shake { animation: shake 300ms ease; }
+
+/* Admin panel */
+.admin-panel {
+  margin: 0 24px 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffffcc;
+  box-shadow: 0 6px 18px rgba(0,0,0,.15);
+}
+.admin-panel h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  color: #333;
+}
+.locked-list .locked-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 0; border-top: 1px solid rgba(0,0,0,.06);
+}
+.locked-list .locked-row:first-child { border-top: 0; }
+.locked-list code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: #f4f4f6; padding: 2px 6px; border-radius: 6px; }
+.locked-list .fails { font-size: 12px; color: #666; }
+.locked-list .btn.unlock {
+  margin-left: auto;
+  border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  background: #ef4444; color: #fff; font-weight: 700;
+}
+.locked-list .btn.unlock:hover { filter: brightness(0.95); }
+
+.muted { color: #777; font-size: 13px; }
+
+.hidden { display: none; }

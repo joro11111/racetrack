@@ -2,56 +2,98 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Beachside Racetrack</title>
   <link rel="stylesheet" href="/static/home-page.css">
+  <link rel="stylesheet" href="/static/adminpanel.css">
 </head>
 <body>
+  <!-- ===== Header ===== -->
   <header class="racing-header">
     <div class="header-brand">
       <span class="brand-text">BEACHSIDE</span>
       <span class="brand-text-black">RACETRACK</span>
     </div>
     <div class="header-center">
-      <button class="header-btn login-btn">Login</button>
-      <button class="header-btn return-btn"><span class="return-symbol">⏎</span></button>
+      <button class="header-btn login-btn" aria-controls="loginModal" aria-expanded="false">LOGIN</button>
+      <button class="header-btn logout-btn hidden" title="Log out">Logout</button>
     </div>
-    <div class="header-checkered">
-      <div class="checkered-pattern"></div>
-    </div>
+
+    <div class="header-checkered"><div class="checkered-pattern"></div></div>
   </header>
+
+  <!-- ===== Main ===== -->
   <div class="main-content">
-    <div class="previews">
-    <a href="/front-desk" class="preview-card">
-      <iframe src="/front-desk"></iframe>
-      <h2>Front Desk</h2>
-      <p>Check in and get started</p>
-    </a>
-    <a href="/lap-line-tracker" class="preview-card">
-      <iframe src="/lap-line-tracker"></iframe>
-      <h2>Lap Line Tracker</h2>
-      <p>Follow the racers lap by lap</p>
-    </a>
-    <a href="/leader-board" class="preview-card">
-      <iframe src="/leader-board"></iframe>
-      <h2>Leaderboard</h2>
-      <p>See who's leading the pack</p>
-    </a>
-    <a href="/next-race" class="preview-card">
-      <iframe src="/next-race"></iframe>
-      <h2>Next Race</h2>
-      <p>Upcoming action at the track</p>
-    </a>
-    <a href="/race-control" class="preview-card">
-      <iframe src="/race-control"></iframe>
-      <h2>Race Control</h2>
-      <p>Officials managing the race</p>
-    </a>
-    <a href="/race-flags" class="preview-card">
-      <iframe src="/race-flags"></iframe>
-      <h2>Race Flags</h2>
-      <p>Track signals and safety info</p>
-    </a>
+    <!-- Admin panel (visible only to Admin after login) -->
+    <div id="adminPanel" class="admin-panel hidden">
+      <h4>Locked Clients</h4>
+      <div id="lockedList" class="locked-list">No locked clients.</div>
+    </div>
+
+    <div class="previews" aria-live="polite">
+      <!-- Default public screens (3) -->
+      <a href="/leader-board" class="preview-card" data-id="leader-board" aria-label="Open Leader Board">
+        <iframe src="/leader-board" title="Leader Board"></iframe>
+        <h2>Leader Board</h2>
+        <p>Live race standings</p>
+      </a>
+
+      <a href="/next-race" class="preview-card" data-id="next-race" aria-label="Open Next Race">
+        <iframe src="/next-race" title="Next Race"></iframe>
+        <h2>Next Race</h2>
+        <p>Upcoming session</p>
+      </a>
+
+      <a href="/race-flags" class="preview-card" data-id="race-flags" aria-label="Open Race Flags">
+        <iframe src="/race-flags" title="Race Flags"></iframe>
+        <h2>Race Flags</h2>
+        <p>Track signals</p>
+      </a>
     </div>
   </div>
+
+  <!-- ===== Login Modal ===== -->
+  <div id="loginModal" class="modal hidden" aria-hidden="true" role="dialog" aria-labelledby="loginTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="document">
+      <h3 id="loginTitle">Login as…</h3>
+
+      <form id="loginForm" autocomplete="off">
+        <label class="role">
+          <input type="radio" name="role" value="receptionist" required>
+          Receptionist — Front Desk
+        </label>
+
+        <label class="role">
+          <input type="radio" name="role" value="safety">
+          Safety Official — Race Control
+        </label>
+
+        <label class="role">
+          <input type="radio" name="role" value="observer">
+          Lap-line Observer — Lap Tracker
+        </label>
+
+        <label class="role">
+          <input type="radio" name="role" value="admin">
+          Admin — All Screens
+        </label>
+
+        <div class="field">
+          <input id="loginKey" type="password" placeholder="Enter access key" required aria-label="Access key">
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" data-close>Cancel</button>
+          <button type="submit" class="btn solid">Enter</button>
+        </div>
+
+        <div id="loginStatus" class="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/home-page.js"></script>
 </body>
 </html>

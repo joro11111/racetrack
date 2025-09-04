@@ -1,70 +1,112 @@
+// /public/js/leader-board.js
 const socket = io();
+
 const timerEl = document.getElementById('timer');
-let board = {};
-let driverMap = {};
+const flagEl  = document.getElementById('flag');
+const tbody   = document.querySelector('tbody');
 
-function updateTable() {
-  const tbody = document.getElementById('leaderboardBody');
-  tbody.innerHTML = '';
+// car -> { lap, bestMs }
+const cars = {};
+// car -> driver name
+const carNames = {};
 
-  if (Object.keys(board).length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4">Waiting for race to start...</td></tr>';
-    return;
+setTimer(0);
+setFlag('neutral');
+
+// ask for current state on load (server should reply with {currentSession,...})
+socket.emit('get-state');
+
+socket.on('state', ({ raceMode, timeRemaining, carLapData, currentSession }) => {
+  setFlag(raceMode || 'neutral');
+  setTimer(timeRemaining || 0);
+
+  // map names from snapshot (if present)
+  if (currentSession?.drivers?.length) {
+    currentSession.drivers.forEach(({ car, name }) => {
+      carNames[car] = name || `Car ${car}`;
+      if (!cars[car]) cars[car] = { lap: 0, bestMs: null };
+    });
   }
 
-  const sorted = Object.entries(board).sort(([, a], [, b]) => {
-    if (!a.fastestLapTime) return 1;
-    if (!b.fastestLapTime) return -1;
-    return a.fastestLapTime - b.fastestLapTime;
+  // hydrate lap data
+  Object.keys(carLapData || {}).forEach((car) => {
+    const d = carLapData[car];
+    if (!cars[car]) cars[car] = { lap: 0, bestMs: null };
+    cars[car].lap    = d.lapCount || 0;
+    cars[car].bestMs = d.fastestLapTime ?? cars[car].bestMs ?? null;
   });
 
-  sorted.forEach(([car, data]) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${driverMap[car] || '--'}</td>
-      <td>${car}</td>
-      <td>${data.lap}</td>
-      <td>${(data.fastestLapTime / 1000).toFixed(3) + 's'}</td>
-    `;
-    tbody.appendChild(tr);
-  });
-}
-
-socket.on('race-started', ({ session }) => {
-  board = {};
-  driverMap = {};
-  session.drivers.forEach(d => {
-    driverMap[d.car] = d.name;
-    board[d.car] = { lap: 0, fastestLapTime: null };
-  });
-  updateTable();
+  render();
 });
+
+// when a race starts, we also get the session with driver names
+socket.on('race-started', ({ session, timeRemaining }) => {
+  setTimer(timeRemaining);
+  setFlag('safe');
+
+  if (session?.drivers?.length) {
+    session.drivers.forEach(({ car, name }) => {
+      carNames[car] = name || `Car ${car}`;
+      if (!cars[car]) cars[car] = { lap: 0, bestMs: null };
+    });
+  }
+  render();
+});
+
+socket.on('timer-update', (secs) => setTimer(secs));
+socket.on('race-mode-changed', (mode) => setFlag(mode));
+socket.on('race-ended',   () => setFlag('finish'));
+socket.on('race-finished',() => setFlag('finish'));
 
 socket.on('lap-update', ({ car, lap, fastestLapTime }) => {
-  if (!board[car]) board[car] = {};
-  board[car].lap = lap;
-  board[car].fastestLapTime = fastestLapTime;
-  updateTable();
+  if (!cars[car]) cars[car] = { lap: 0, bestMs: null };
+  cars[car].lap    = lap;
+  cars[car].bestMs = fastestLapTime ?? cars[car].bestMs;
+  render();
 });
 
-socket.on('timer-update', (timeRemaining) => {
-  const minutes = Math.floor(timeRemaining / 60);
-  const seconds = String(timeRemaining % 60).padStart(2, '0');
-  if (timerEl) {
-    timerEl.textContent = `Time Remaining: ${minutes}:${seconds}`;
-  }
-});
+function render() {
+  // build sorted rows
+  const rows = Object.entries(cars)
+    .sort((a, b) => {
+      const A = a[1], B = b[1];
+      if (B.lap !== A.lap) return B.lap - A.lap;
+      if (A.bestMs && B.bestMs) return A.bestMs - B.bestMs;
+      if (A.bestMs) return -1;
+      if (B.bestMs) return  1;
+      return 0;
+    })
+    .map(([car, d], idx) => {
+      const name = carNames[car] || `Car ${car}`;
+      return `
+        <tr>
+          <td>${name}</td>
+          <td>Car ${car}</td>
+          <td>${d.lap}</td>
+          <td>${fmt(d.bestMs)}</td>
+        </tr>
+      `;
+    }).join('');
 
-socket.on('race-ended', () => {
-  const flag = document.getElementById('flag');
-  flag.innerText = '🏁 Finished';
-  flag.className = 'white';
-});
+  tbody.innerHTML = rows || `
+    <tr><td colspan="4" style="text-align:center;opacity:.7;">No laps yet.</td></tr>
+  `;
+}
 
-socket.on('race-mode-changed', (mode) => {
-  const flag = document.getElementById('flag');
-  flag.innerText = `Flag: ${mode.toUpperCase()}`;
-  flag.className = { safe: 'green', hazard: 'yellow', danger: 'red', finish: 'white' }[mode] || 'white';
-});
-
-socket.emit('get-sessions');
+function setTimer(secs) { if (timerEl) timerEl.textContent = mmss(secs); }
+function mmss(total = 0) {
+  total = Math.max(0, Number(total) || 0);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+function setFlag(mode = 'neutral') {
+  if (!flagEl) return;
+  const label = { safe:'SAFE', hazard:'HAZARD', danger:'DANGER', finish:'FINISH', neutral:'STANDBY' }[mode] || 'STANDBY';
+  flagEl.textContent = label;
+  flagEl.className = label.toLowerCase();
+}
+function fmt(ms) {
+  if (ms == null) return '—';
+  return (ms / 1000).toFixed(3) + 's';
+}

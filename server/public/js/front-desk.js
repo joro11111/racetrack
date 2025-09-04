@@ -1,77 +1,101 @@
+// /public/js/front-desk.js
 const socket = io();
-let sessions = [];
 
-const enterBtn = document.getElementById('enterBtn');
-const addSessionBtn = document.getElementById('addSessionBtn');
+const mainUI            = document.getElementById('mainUI');
+const addSessionBtn     = document.getElementById('addSessionBtn');
 const sessionsContainer = document.getElementById('sessionsContainer');
 
-enterBtn.addEventListener('click', () => {
-  const key = document.getElementById('accessKey').value;
-  socket.emit('authenticate', { role: 'receptionist', key });
+// We authenticate on the Home page now — just show UI.
+mainUI?.classList.remove('hidden');
+
+// ---- Actions ----
+addSessionBtn?.addEventListener('click', () => {
+  socket.emit('add-session');
 });
 
-socket.on('authenticated', () => {
-  document.getElementById('auth').classList.add('hidden');
-  document.getElementById('mainUI').classList.remove('hidden');
-  socket.emit('get-sessions');
-});
+sessionsContainer?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
 
-socket.on('auth-failed', () => {
-  document.getElementById('status').innerText = '❌ Incorrect Key';
-});
+  const action    = btn.dataset.action;
+  const sessionEl = btn.closest('[data-session]');
+  const sessionId = sessionEl?.dataset.session;
+  if (!sessionId) return;
 
-addSessionBtn.addEventListener('click', () => socket.emit('add-session'));
-
-socket.on('sessions-data', data => {
-  sessions = data;
-  renderSessions();
-});
-
-function removeSession(id) {
-  socket.emit('remove-session', id);
-}
-
-function addDriver(sessionId, inputId) {
-  const name = document.getElementById(inputId).value.trim();
-  if (name) {
-    socket.emit('add-driver', { sessionId, driverName: name });
-    document.getElementById(inputId).value = '';
+  if (action === 'remove-session') {
+    socket.emit('remove-session', sessionId);
   }
+
+  if (action === 'add-driver') {
+    const input = sessionEl.querySelector('input[name="driverName"]');
+    const name  = (input?.value || '').trim();
+    if (!name) return;
+    socket.emit('add-driver', { sessionId, driverName: name });
+    input.value = '';
+    input.focus();
+  }
+
+  if (action === 'remove-driver') {
+    const name = btn.dataset.name;
+    socket.emit('remove-driver', { sessionId, driverName: name });
+  }
+});
+
+// ---- Enter key shortcut for adding driver ----
+sessionsContainer?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const input = e.target.closest('input[name="driverName"]');
+    if (!input) return;
+
+    e.preventDefault();
+    const sessionEl = input.closest('[data-session]');
+    const sessionId = sessionEl?.dataset.session;
+    const name = input.value.trim();
+    if (!sessionId || !name) return;
+
+    socket.emit('add-driver', { sessionId, driverName: name });
+    input.value = '';
+    input.focus();
+  }
+});
+
+// ---- Render ----
+socket.on('sessions-data', (sessions) => {
+  sessionsContainer.innerHTML = sessions.map(renderSession).join('');
+});
+
+function renderSession(session) {
+  const rows = (session.drivers || [])
+    .map(d => `
+      <div class="driver-row">
+        <span class="name">${escapeHTML(d.name)}</span>
+        <span class="pill">Car ${d.car}</span>
+        <button class="btn ghost" data-action="remove-driver" data-name="${escapeAttr(d.name)}">Remove</button>
+      </div>
+    `).join('');
+
+  return `
+    <div class="card session" data-session="${session.id}">
+      <div class="session-head">
+        <h3>${session.id.replace('session-', 'Session ')}</h3>
+        <button class="btn" data-action="remove-session">Delete</button>
+      </div>
+
+      <div class="drivers">
+        <div class="row">
+          <input type="text" name="driverName" placeholder="Driver name…" />
+          <button class="btn" data-action="add-driver">Add Driver</button>
+        </div>
+        <div class="list">
+          ${rows || '<div class="muted">No drivers yet.</div>'}
+        </div>
+      </div>
+    </div>
+  `;
 }
 
-function removeDriver(sessionId, name) {
-  socket.emit('remove-driver', { sessionId, driverName: name });
-}
+function escapeHTML(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeAttr(s){ return escapeHTML(s); }
 
-function renderSessions() {
-  sessionsContainer.innerHTML = '';
-  sessions.forEach(session => {
-    const div = document.createElement('div');
-    div.className = 'session';
-    div.innerHTML = `
-      <h3>${session.id}</h3>
-      <button data-delete="${session.id}">🗑️ Delete Session</button>
-      <ul>
-        ${session.drivers.map(d => `
-          <li>
-            ${d.name} (Car ${d.car})
-            <button data-rm="${session.id}" data-name="${d.name}">❌</button>
-          </li>
-        `).join('')}
-      </ul>
-      <input type="text" id="input-${session.id}" placeholder="Driver name">
-      <button data-add="${session.id}" data-input="input-${session.id}">➕ Add Driver</button>
-    `;
-    sessionsContainer.appendChild(div);
-  });
-
-  sessionsContainer.querySelectorAll('[data-delete]').forEach(btn => {
-    btn.addEventListener('click', () => removeSession(btn.dataset.delete));
-  });
-  sessionsContainer.querySelectorAll('[data-add]').forEach(btn => {
-    btn.addEventListener('click', () => addDriver(btn.dataset.add, btn.dataset.input));
-  });
-  sessionsContainer.querySelectorAll('[data-rm]').forEach(btn => {
-    btn.addEventListener('click', () => removeDriver(btn.dataset.rm, btn.dataset.name));
-  });
-}
+// initial load
+socket.emit('get-sessions');

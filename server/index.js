@@ -4,7 +4,7 @@ const socketio = require('socket.io');
 const path = require('path');
 require('dotenv').config();
 
-// ✅ Verify required access keys
+// Require the 3 access keys
 const requiredKeys = ['RECEPTIONIST_KEY', 'SAFETY_KEY', 'OBSERVER_KEY'];
 for (const key of requiredKeys) {
   if (!process.env[key]) {
@@ -13,34 +13,30 @@ for (const key of requiredKeys) {
   }
 }
 
-// ✅ Initialize Express and Socket.IO
 const app = express();
 const server = http.createServer(app);
 const io = socketio(server);
 
-// ✅ Serve static files from public
+// Serve everything in /public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ✅ Setup routes (will add files later)
-app.use('/front-desk', (req, res) => res.sendFile(path.join(__dirname, 'public/front-desk.html')));
-app.use('/next-race', (req, res) => res.sendFile(path.join(__dirname, 'public/next-race.html')));
-app.use('/race-control', (req, res) => res.sendFile(path.join(__dirname, 'public/race-control.html')));
-app.use('/lap-line-tracker', (req, res) => res.sendFile(path.join(__dirname, 'public/lap-line-tracker.html')));
-app.use('/race-flags', (req, res) => res.sendFile(path.join(__dirname, 'public/race-flags.html')));
-app.use('/race-control', (req, res) => res.sendFile(path.join(__dirname, 'public/race-control.html')));
-app.use('/lap-line-tracker', (req, res) => res.sendFile(path.join(__dirname, 'public/lap-line-tracker.html')));
-app.use('/leader-board', (req, res) => res.sendFile(path.join(__dirname, 'public/leader-board.html')));
+// Routes
+app.get('/', (req, res) => res.redirect('/home-page')); // default landing
+app.get('/home-page',        (req, res) => res.sendFile(path.join(__dirname, 'public/home-page.html')));
+app.get('/front-desk',       (req, res) => res.sendFile(path.join(__dirname, 'public/front-desk.html')));
+app.get('/next-race',        (req, res) => res.sendFile(path.join(__dirname, 'public/next-race.html')));
+app.get('/race-control',     (req, res) => res.sendFile(path.join(__dirname, 'public/race-control.html')));
+app.get('/lap-line-tracker', (req, res) => res.sendFile(path.join(__dirname, 'public/lap-line-tracker.html')));
+app.get('/leader-board',     (req, res) => res.sendFile(path.join(__dirname, 'public/leader-board.html')));
+app.get('/race-flags',       (req, res) => res.sendFile(path.join(__dirname, 'public/race-flags.html')));
+app.get('/visual-lap',       (req, res) => res.sendFile(path.join(__dirname, 'public/visual-lap.html')));
 
-app.use('/home-page', (req, res) => res.sendFile(path.join(__dirname, 'public/home-page.html')));
-
-
-// ✅ 404 fallback
+// 404
 app.use((req, res) => res.status(404).send('Not found'));
 
-// ✅ Initialize socket logic
+// Sockets
 require('./sockets')(io);
 
-// ✅ Start server
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);

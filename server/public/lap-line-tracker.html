@@ -1,26 +1,48 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Lap Line Tracker</title>
   <link rel="stylesheet" href="/static/lap-line-tracker.css">
 </head>
 <body>
-  <div id="auth">
-    <h1>Lap Line Login</h1>
-    <input type="password" id="accessKey" placeholder="Enter Observer Key">
-    <button id="enterBtn">Enter</button>
-    <div id="status" style="margin-top:10px;"></div>
-  </div>
 
-  <div id="mainUI" class="hidden">
-    <div id="timer">Time Remaining: --:--</div>
-    <h1>Lap Line Tracker</h1>
-    <div id="carsContainer"></div>
-    <div id="lapInfoSection"></div>
+  <!-- Fullscreen -->
+  <button id="fullscreen-btn" class="fs-btn" aria-label="Toggle fullscreen" aria-pressed="false">⛶</button>
+
+  <div id="mainUI" class="page hidden">
+    <!-- Header -->
+    <header class="page-header card">
+      <div class="title">
+        <span class="flag"></span>
+        <h1>Lap Line Tracker</h1>
+      </div>
+      <div class="status">
+        <span id="statePill" class="pill neutral">Standby</span>
+        <span id="timer" class="timer">00:00</span>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="content">
+      <div class="panel card">
+        <div class="panel-head">
+          <div class="help">Tap a car as it crosses the lap line.</div>
+          <div id="runStatus" class="muted">Waiting for race…</div>
+        </div>
+
+        <div id="carsContainer" class="cars-grid"></div>
+      </div>
+
+      <div class="laps card">
+        <h3>Leaderboard</h3>
+        <div id="lapInfoSection" class="lap-grid"></div>
+      </div>
+    </section>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/fullscreen.js"></script>
   <script src="/js/lap-line-tracker.js"></script>
 </body>
 </html>
