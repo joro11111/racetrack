@@ -37,7 +37,9 @@ app.use((req, res) => res.status(404).send('Not found'));
 // Sockets
 require('./sockets')(io);
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
+const PORT = process.env.PORT || 3333;
+const HOST = '0.0.0.0'; // Listen on all network interfaces
+
+server.listen(PORT, HOST, () => {
+  console.log(`🚀 Server running on http://${HOST === '0.0.0.0' ? 'your-local-ip' : HOST}:${PORT}`);
 });

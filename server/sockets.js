@@ -165,15 +165,42 @@ module.exports = function (io) {
       if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
     });
 
-    socket.on('end-session', () => {
-      if (raceMode !== 'finish' || raceInProgress) return;
-      if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
-      currentRaceIndex++;
-      raceMode = 'danger'; // your original transition
-      raceInProgress = false;
-      io.emit('race-mode-changed', raceMode);
-      io.emit('session-ended');
-    });
+  socket.on('end-session', () => {
+  // Must be in finish mode and not running
+  if (raceMode !== 'finish' || raceInProgress) return;
+
+  // Stop any timer just in case
+  if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
+
+  // Remove the finished session
+  if (raceSessions.length === 0 || currentRaceIndex < 0 || currentRaceIndex >= raceSessions.length) {
+    // Nothing to remove; reset state
+    currentRaceIndex = 0;
+  } else {
+    raceSessions.splice(currentRaceIndex, 1);
+    // currentRaceIndex now points at the next session naturally,
+    // but clamp it in case we removed the last one
+    if (currentRaceIndex >= raceSessions.length) {
+      currentRaceIndex = Math.max(0, raceSessions.length - 1);
+    }
+  }
+
+  // Transition state to "not running, waiting"
+  raceMode = 'danger'; // or 'safe' if you prefer “ready to start”
+  raceInProgress = false;
+
+  const nextCurrent = raceSessions[currentRaceIndex] || null;
+
+  // Broadcast updates
+  io.emit('race-mode-changed', raceMode);
+  io.emit('sessions-data', raceSessions);
+  io.emit('session-ended', { currentSession: nextCurrent });
+
+  // Optional: push a full state snapshot so late listeners stay synced
+  pushStateTo(io);
+});
+
+
 
     socket.on('change-mode', (mode) => {
       const allowed = ['safe', 'hazard', 'danger', 'finish'];
