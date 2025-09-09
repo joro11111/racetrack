@@ -87,16 +87,18 @@ module.exports = function (io) {
       io.emit('auth-unlocked', { clientId });
     });
 
-    // ========= SESSIONS (matches client emit: 'get-sessions') =========
+    // ========= SESSIONS =========
     socket.on('get-sessions', () => socket.emit('sessions-data', raceSessions));
 
     socket.on('add-session', () => {
+      if (raceInProgress) return; // 🔒 no edits during race
       const newSession = { id: `session-${sessionCounter++}`, drivers: [] };
       raceSessions.push(newSession);
       io.emit('sessions-data', raceSessions);
     });
 
     socket.on('remove-session', (sessionId) => {
+      if (raceInProgress) return; // 🔒 no edits during race
       const index = raceSessions.findIndex(s => s.id === sessionId);
       if (index !== -1) {
         raceSessions.splice(index, 1);
@@ -105,6 +107,7 @@ module.exports = function (io) {
     });
 
     socket.on('add-driver', ({ sessionId, driverName }) => {
+      if (raceInProgress) return; // 🔒 no edits during race
       const session = raceSessions.find(s => s.id === sessionId);
       if (!session || session.drivers.some(d => d.name === driverName)) return;
 
@@ -117,13 +120,43 @@ module.exports = function (io) {
     });
 
     socket.on('remove-driver', ({ sessionId, driverName }) => {
+      if (raceInProgress) return; // 🔒 no edits during race
       const session = raceSessions.find(s => s.id === sessionId);
       if (!session) return;
       session.drivers = session.drivers.filter(d => d.name !== driverName);
       io.emit('sessions-data', raceSessions);
     });
 
-    // ========= RACE CONTROL (matches client listeners) =========
+// ✅ handle car change / swap
+socket.on('set-driver-car', ({ sessionId, driverName, car }) => {
+  if (raceInProgress) return; // lock during race
+
+  const session = raceSessions.find(s => s.id === sessionId);
+  if (!session) return;
+
+  const target = session.drivers.find(d => d.name === driverName);
+  if (!target) return;
+
+  const newCar = Number(car);
+  if (!Number.isInteger(newCar) || newCar < 1 || newCar > 8) return;
+
+  const occupant = session.drivers.find(d => d.car === newCar);
+
+  if (!occupant || occupant.name === driverName) {
+    // free slot or same car
+    target.car = newCar;
+  } else {
+    // swap cars
+    const oldCar = target.car;
+    target.car = newCar;
+    occupant.car = oldCar;
+  }
+
+  io.emit('sessions-data', raceSessions); // push update to all clients
+});
+
+
+    // ========= RACE CONTROL =========
     socket.on('start-race', () => {
       const active = raceSessions[currentRaceIndex];
       if (raceInProgress || !active) return;
@@ -165,42 +198,32 @@ module.exports = function (io) {
       if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
     });
 
-  socket.on('end-session', () => {
-  // Must be in finish mode and not running
-  if (raceMode !== 'finish' || raceInProgress) return;
+    socket.on('end-session', () => {
+      // Must be in finish mode and not running
+      if (raceMode !== 'finish' || raceInProgress) return;
 
-  // Stop any timer just in case
-  if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
+      if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
 
-  // Remove the finished session
-  if (raceSessions.length === 0 || currentRaceIndex < 0 || currentRaceIndex >= raceSessions.length) {
-    // Nothing to remove; reset state
-    currentRaceIndex = 0;
-  } else {
-    raceSessions.splice(currentRaceIndex, 1);
-    // currentRaceIndex now points at the next session naturally,
-    // but clamp it in case we removed the last one
-    if (currentRaceIndex >= raceSessions.length) {
-      currentRaceIndex = Math.max(0, raceSessions.length - 1);
-    }
-  }
+      if (raceSessions.length === 0 || currentRaceIndex < 0 || currentRaceIndex >= raceSessions.length) {
+        currentRaceIndex = 0;
+      } else {
+        raceSessions.splice(currentRaceIndex, 1);
+        if (currentRaceIndex >= raceSessions.length) {
+          currentRaceIndex = Math.max(0, raceSessions.length - 1);
+        }
+      }
 
-  // Transition state to "not running, waiting"
-  raceMode = 'danger'; // or 'safe' if you prefer “ready to start”
-  raceInProgress = false;
+      raceMode = 'danger'; // or 'safe'
+      raceInProgress = false;
 
-  const nextCurrent = raceSessions[currentRaceIndex] || null;
+      const nextCurrent = raceSessions[currentRaceIndex] || null;
 
-  // Broadcast updates
-  io.emit('race-mode-changed', raceMode);
-  io.emit('sessions-data', raceSessions);
-  io.emit('session-ended', { currentSession: nextCurrent });
+      io.emit('race-mode-changed', raceMode);
+      io.emit('sessions-data', raceSessions);
+      io.emit('session-ended', { currentSession: nextCurrent });
 
-  // Optional: push a full state snapshot so late listeners stay synced
-  pushStateTo(io);
-});
-
-
+      pushStateTo(io);
+    });
 
     socket.on('change-mode', (mode) => {
       const allowed = ['safe', 'hazard', 'danger', 'finish'];
@@ -209,15 +232,15 @@ module.exports = function (io) {
       io.emit('race-mode-changed', mode);
     });
 
-    // ========= GLOBAL BOOST (this is what your client expects) =========
+    // ========= GLOBAL BOOST (visual lap sync only) =========
     socket.on('time-boost-start', () => {
-      io.emit('time-boost', true);  // client listens and applies BOOST_MULTIPLIER
+      io.emit('time-boost', true);
     });
     socket.on('time-boost-stop', () => {
       io.emit('time-boost', false);
     });
 
-    // ========= LAPS (client emits lap-ping; optional echo) =========
+    // ========= LAPS =========
     socket.on('lap-ping', (carNumber) => {
       if (!raceInProgress || !carLapData[carNumber]) return;
       const now = Date.now();
@@ -231,7 +254,6 @@ module.exports = function (io) {
         car.fastestLapTime = lapMs;
       }
 
-      // Broadcast so any other dashboards can update if they want
       io.emit('lap-update', {
         car: carNumber,
         lap: car.lapCount,
@@ -239,6 +261,7 @@ module.exports = function (io) {
       });
     });
   });
+  
 
   function pushStateTo(socket) {
     socket.emit('state', {
@@ -250,3 +273,4 @@ module.exports = function (io) {
     });
   }
 };
+
