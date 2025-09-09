@@ -5,7 +5,7 @@
   "main": "index.js",
  "scripts": {
   "start": "node server/index.js",
-  "dev": "DEV=true node server/index.js"
+  "dev": "DEV=1 node server/index.js"
 },
   "keywords": [],
   "author": "",
