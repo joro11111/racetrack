@@ -2,6 +2,12 @@
 require('dotenv').config();
 
 const DEV = process.env.DEV === '1';
+const RACE_DURATION_SEC = Number(
+  process.env.RACE_DURATION_SEC || (DEV ? 60 : 600)
+); // 60s in dev, 600s in prod by default
+
+const FINISH_DELAY_MS = Number(process.env.FINISH_DELAY_MS || 3000);
+
 
 // ===== In-memory storage =====
 const raceSessions = [];
@@ -87,6 +93,7 @@ module.exports = function (io) {
       io.emit('auth-unlocked', { clientId });
     });
 
+
     // ========= SESSIONS =========
     socket.on('get-sessions', () => socket.emit('sessions-data', raceSessions));
 
@@ -157,73 +164,102 @@ socket.on('set-driver-car', ({ sessionId, driverName, car }) => {
 
 
     // ========= RACE CONTROL =========
-    socket.on('start-race', () => {
-      const active = raceSessions[currentRaceIndex];
-      if (raceInProgress || !active) return;
+socket.on('start-race', () => {
+  const active = raceSessions[currentRaceIndex];
+  if (raceInProgress || !active) return;
 
-      raceInProgress = true;
-      raceTimeRemaining = DEV ? 60 : 600; // 1 min dev, 10 min prod
-      raceMode = 'safe';
+  raceInProgress = true;
+  raceTimeRemaining = RACE_DURATION_SEC;
+  raceMode = 'safe';
 
-      // init lap store
-      carLapData = {};
-      const now = Date.now();
-      (active.drivers || []).forEach(({ car }) => {
-        carLapData[car] = { lapCount: 0, fastestLapTime: null, lastTimestamp: now };
-      });
+  // init lap store
+  carLapData = {};
+  const now = Date.now();
+  (active.drivers || []).forEach(({ car }) => {
+    carLapData[car] = { lapCount: 0, fastestLapTime: null, lastTimestamp: now };
+  });
 
-      io.emit('race-mode-changed', raceMode);
-      io.emit('race-started', { session: active, timeRemaining: raceTimeRemaining });
+  io.emit('race-mode-changed', raceMode);
+  io.emit('race-started', { session: active, timeRemaining: raceTimeRemaining });
 
-      raceTimer = setInterval(() => {
-        if (raceMode === 'finish') { clearInterval(raceTimer); raceTimer = null; return; }
-        raceTimeRemaining--;
-        io.emit('timer-update', raceTimeRemaining);
+  raceTimer = setInterval(() => {
+    if (raceMode === 'finish') { // safety: stop ticking if manually finished
+      clearInterval(raceTimer); raceTimer = null;
+      return;
+    }
 
-        if (raceTimeRemaining <= 0) {
-          clearInterval(raceTimer); raceTimer = null;
-          raceMode = 'finish'; raceInProgress = false;
-          io.emit('race-mode-changed', raceMode);
-          io.emit('race-ended');
-        }
-      }, 1000);
-    });
+    raceTimeRemaining--;
+    io.emit('timer-update', raceTimeRemaining);
 
-    socket.on('finish-race', () => {
-      if (!raceInProgress) return;
-      raceMode = 'finish';
-      raceInProgress = false;
-      io.emit('race-mode-changed', raceMode);
-      io.emit('race-finished');
-      if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
-    });
+    // 🔻 ADD THIS ZERO-CHECK BLOCK HERE
+if (raceTimeRemaining <= 0) {
+  clearInterval(raceTimer); raceTimer = null;
+  raceMode = 'finish';
+  raceInProgress = false;
+  io.emit('race-mode-changed', raceMode);
+  io.emit('race-ended');
 
-    socket.on('end-session', () => {
-      // Must be in finish mode and not running
-      if (raceMode !== 'finish' || raceInProgress) return;
+  // show FINISH for 3s before queuing Session 2
+  setTimeout(() => advanceToNextSession(io), FINISH_DELAY_MS);
+}
 
-      if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
+  }, 1000);
+});
 
-      if (raceSessions.length === 0 || currentRaceIndex < 0 || currentRaceIndex >= raceSessions.length) {
-        currentRaceIndex = 0;
-      } else {
-        raceSessions.splice(currentRaceIndex, 1);
-        if (currentRaceIndex >= raceSessions.length) {
-          currentRaceIndex = Math.max(0, raceSessions.length - 1);
-        }
-      }
 
-      raceMode = 'danger'; // or 'safe'
-      raceInProgress = false;
+socket.on('finish-race', () => {
+  if (!raceInProgress) return;
+  raceMode = 'finish';
+  raceInProgress = false;
+  io.emit('race-mode-changed', raceMode);
+  io.emit('race-finished');
+  if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
 
-      const nextCurrent = raceSessions[currentRaceIndex] || null;
+  setTimeout(() => advanceToNextSession(io), FINISH_DELAY_MS);
+});
 
-      io.emit('race-mode-changed', raceMode);
-      io.emit('sessions-data', raceSessions);
-      io.emit('session-ended', { currentSession: nextCurrent });
 
-      pushStateTo(io);
-    });
+
+socket.on('end-session', () => {
+  // Stop any timer if running
+  if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
+
+  // Force Finish state if we aren't there yet (idempotent)
+  raceInProgress = false;
+  raceMode = 'finish';
+  io.emit('race-mode-changed', raceMode);
+  io.emit('race-finished'); // ok to emit even if already finished
+
+  // After showing FINISH briefly, queue next session
+  setTimeout(() => advanceToNextSession(io), FINISH_DELAY_MS);
+});
+
+
+
+
+function advanceToNextSession(io) {
+  if (raceSessions.length && currentRaceIndex >= 0 && currentRaceIndex < raceSessions.length) {
+    raceSessions.splice(currentRaceIndex, 1);
+  }
+  currentRaceIndex = 0;
+
+  raceInProgress = false;
+  raceMode = 'danger';          // idle; won't auto-start
+  carLapData = {};
+  raceTimeRemaining = 0;
+
+  const nextCurrent = raceSessions[currentRaceIndex] || null;
+
+  io.emit('race-mode-changed', raceMode);
+  io.emit('sessions-data', raceSessions);
+  io.emit('session-ended', { currentSession: nextCurrent });
+
+  // broadcast fresh snapshot (passing io here intentionally broadcasts)
+  pushStateTo(io);
+}
+
+
+
 
     socket.on('change-mode', (mode) => {
       const allowed = ['safe', 'hazard', 'danger', 'finish'];
