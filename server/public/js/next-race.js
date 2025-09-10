@@ -27,9 +27,8 @@ function renderNextRace() {
     : 0;
 
   // Decide which session to show as "next"
-  // If race is safe/hazard/in progress -> next after current
-  // If race is finish/danger/null -> current is the next to start
-  const isLiveOrReady = raceInProgress || raceMode === 'safe' || raceMode === 'hazard';
+ 
+  const isLiveOrReady = raceInProgress || raceMode === 'safe' || raceMode === 'hazard' || raceMode === 'danger' || raceMode === 'finish';
   const baseIndex = currentIndex >= 0 ? currentIndex : 0;
   const nextIndex = isLiveOrReady ? baseIndex + 1 : baseIndex;
 
