@@ -1,21 +1,22 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Next Race</title>
   <link rel="stylesheet" href="/static/next-race.css">
+  <link rel="stylesheet" href="/static/mobile.css">
 </head>
 <body>
-  <button id="fullscreen-btn">⛶ Fullscreen</button>
-  <h1>Next Race</h1>
-  <div id="raceDisplay">
-    <p>Waiting for race sessions…</p>
-  </div>
-
   <button id="fullscreen-btn" class="fs-btn" aria-label="Toggle fullscreen" aria-pressed="false">⛶</button>
-<script src="/socket.io/socket.io.js"></script>
-<script src="/js/fullscreen.js"></script>
 
+  <h1>Next Race</h1>
+  <div id="raceDisplay"><p>Waiting for race sessions…</p></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/fullscreen.js"></script>
   <script src="/js/next-race.js"></script>
 </body>
 </html>

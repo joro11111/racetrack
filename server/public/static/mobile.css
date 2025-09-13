@@ -1,0 +1,19 @@
+/* ===== Mobile global fixes ===== */
+html { -webkit-text-size-adjust: 100%; }
+body { font-size: clamp(16px, 4vw, 20px); }
+
+/* Tables (leader-board) */
+table { width: 100%; max-width: none; }
+
+/* Small phones */
+@media (max-width: 560px) {
+  h1 { font-size: 1.6em; }
+  #timer, #flag { font-size: 1.25em; }
+  th, td { padding: 12px 8px; font-size: 1.1em; }
+
+  .page { padding: 12px; }
+  .page-header { padding: 12px; }
+  .title h1 { font-size: 22px; }
+  .timer { font-size: 26px; }
+  .btn { font-size: 16px; padding: 12px 14px; }
+}
